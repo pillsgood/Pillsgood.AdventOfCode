@@ -32,6 +32,7 @@ internal static class ServiceCollectionExtensions
             services.AddTransient(typeof(ElementConverter<,>));
             services.AddTransient(typeof(ICollectionConverter<,>), typeof(ReflectionCollectionConverter<,>));
             services.AddTransient(typeof(ICollectionConverter<,>), typeof(ArrayCollectionConverter<,>));
+            services.AddTransient(typeof(ICollectionConverter<,>), typeof(InterfaceCollectionConverter<,>));
         }
     }
 }

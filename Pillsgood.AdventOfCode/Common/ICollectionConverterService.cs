@@ -26,7 +26,7 @@ internal sealed class CollectionConverterService<TOutput, TElement> : ICollectio
     public TOutput Convert(IEnumerable<string> input, object[]? arguments)
     {
         var enumerable = _elementConverter.Convert(input, arguments);
-        var converter = _collectionConverters.MaxBy(x => x.GetAffinity(enumerable, arguments)) ?? throw new InvalidOperationException();
+        var converter = ConverterSelector.Select(_collectionConverters, enumerable, arguments);
         return converter.Convert(enumerable, arguments);
     }
 }

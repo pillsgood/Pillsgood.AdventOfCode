@@ -15,7 +15,7 @@ public class ElementConverter<TSource, TDestination> : IInputConverter<IEnumerab
     {
         foreach (var item in input)
         {
-            var converter = _converters.MaxBy(c => c.GetAffinity(item, arguments)) ?? throw new InvalidOperationException();
+            var converter = ConverterSelector.Select(_converters, item, arguments);
             yield return converter.Convert(item, arguments);
         }
     }

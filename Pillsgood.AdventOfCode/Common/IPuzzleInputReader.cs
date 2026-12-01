@@ -30,18 +30,13 @@ internal sealed class PuzzleInputReader : IPuzzleInputReader
     public T Read<T>(TextReader reader, object[]? arguments)
     {
         var expectedType = typeof(T);
-        if (expectedType.IsAssignableTo(typeof(IEnumerable)))
-        {
-            Type? elementType = null;
-            elementType ??= expectedType.HasElementType ? expectedType.GetElementType() : null;
-            elementType ??= expectedType.GetInterfaces()
-                .FirstOrDefault(x => x.IsGenericType && x.GetGenericTypeDefinition() == typeof(IEnumerable<>))
-                ?.GetGenericArguments()[0];
 
-            if (elementType == null)
-            {
-                throw new InvalidOperationException();
-            }
+        // string implements IEnumerable<char>, but it should always be read as the whole input text.
+        if (expectedType != typeof(string) && expectedType.IsAssignableTo(typeof(IEnumerable)))
+        {
+            var elementType = GetElementType(expectedType)
+                              ?? throw new InvalidOperationException(
+                                  $"Cannot determine the element type of '{expectedType}'. Use a generic collection type such as List<T> or T[].");
 
             var inputStream = ReadLines(reader);
             var converter = _serviceProvider.GetRequiredService(typeof(ICollectionConverterService<,>).MakeGenericType(typeof(T), elementType));
@@ -54,5 +49,22 @@ internal sealed class PuzzleInputReader : IPuzzleInputReader
             var converter = _serviceProvider.GetRequiredService<IConverterService<T>>();
             return converter.Convert(text, arguments);
         }
+    }
+
+    private static Type? GetElementType(Type collectionType)
+    {
+        if (collectionType.IsArray)
+        {
+            return collectionType.GetElementType();
+        }
+
+        static bool IsGenericEnumerable(Type type) => type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IEnumerable<>);
+
+        // GetInterfaces() does not include the type itself, so IEnumerable<T> needs to be checked directly.
+        var enumerableType = IsGenericEnumerable(collectionType)
+            ? collectionType
+            : collectionType.GetInterfaces().FirstOrDefault(IsGenericEnumerable);
+
+        return enumerableType?.GetGenericArguments()[0];
     }
 }

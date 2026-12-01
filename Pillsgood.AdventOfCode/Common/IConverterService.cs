@@ -16,7 +16,7 @@ internal sealed class ConverterService<T> : IConverterService<T>
 
     public T Convert(string input, object[]? arguments)
     {
-        var converter = _converters.MaxBy(x => x.GetAffinity(input, arguments)) ?? throw new InvalidOperationException("No converter found");
+        var converter = ConverterSelector.Select(_converters, input, arguments);
         return converter.Convert(input, arguments);
     }
 }
