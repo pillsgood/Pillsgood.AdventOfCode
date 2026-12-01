@@ -6,7 +6,7 @@ name: Release Pillsgood.AdventOfCode
 on:
   push:
     paths:
-      - '*'
+      - '**'
       - '!README.md'
     branches: [ "main" ]
 
