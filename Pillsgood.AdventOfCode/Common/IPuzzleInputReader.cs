@@ -39,6 +39,13 @@ internal sealed class PuzzleInputReader : IPuzzleInputReader
                                   $"Cannot determine the element type of '{expectedType}'. Use a generic collection type such as List<T> or T[].");
 
             var inputStream = ReadLines(reader);
+
+            // Char collections take every character of every line, rather than requiring one character per line.
+            if (elementType == typeof(char))
+            {
+                inputStream = inputStream.SelectMany(line => line.Select(c => c.ToString()));
+            }
+
             var converter = _serviceProvider.GetRequiredService(typeof(ICollectionConverterService<,>).MakeGenericType(typeof(T), elementType));
 
             return ((ICollectionConverterService<T>)converter).Convert(inputStream, arguments);

@@ -203,6 +203,24 @@ public class InputReaderTests
     }
 
     [Test]
+    public void TestParseCharArrayFromSingleLine()
+    {
+        Read<char[]>("abc\n").Should().Equal('a', 'b', 'c');
+    }
+
+    [Test]
+    public void TestParseCharArrayFlattensMultipleLines()
+    {
+        Read<char[]>("ab\ncd").Should().Equal('a', 'b', 'c', 'd');
+    }
+
+    [Test]
+    public void TestParseCharList()
+    {
+        Read<List<char>>("(()").Should().Equal('(', '(', ')').And.BeOfType<List<char>>();
+    }
+
+    [Test]
     public void TestParseHashSet()
     {
         Read<HashSet<int>>("1\n2\n2\n3").Should().BeEquivalentTo([1, 2, 3]).And.BeOfType<HashSet<int>>();
