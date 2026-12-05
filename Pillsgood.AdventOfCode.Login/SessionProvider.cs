@@ -27,16 +27,19 @@ internal sealed class SessionProvider : ISessionProvider
         {
             if (!process.Start()) throw new Exception("Unable to start login app.");
 
-            await using var stdout = process.StandardOutput.BaseStream;
-            using var reader = new StreamReader(stdout);
-
-            var line = await reader.ReadLineAsync(cancellationToken);
-            await process.WaitForExitAsync(CancellationToken.None);
+            var stdoutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
+            var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
+            await process.WaitForExitAsync(cancellationToken);
+            var stdout = await stdoutTask;
+            var stderr = await stderrTask;
 
             if (process.ExitCode is not 0)
-                throw new Exception("Login app exited with non-zero exit code.");
+                throw new Exception($"Login app exited with code {process.ExitCode}: {stderr.Trim()}");
 
-            if (line?.StartsWith("session=") is not true)
+            var line = stdout.Split('\n', StringSplitOptions.TrimEntries)
+                .FirstOrDefault(x => x.StartsWith("session=", StringComparison.Ordinal));
+
+            if (line is null)
                 throw new Exception("Invalid response from login app.");
 
             return line[8..];
