@@ -1,6 +1,5 @@
 ﻿using AwesomeAssertions;
 using Microsoft.Extensions.Caching.Hybrid;
-using SoftCircuits.HtmlMonkey;
 
 namespace Pillsgood.AdventOfCode.Common;
 
@@ -17,38 +16,28 @@ internal sealed class SessionService
         _sessionProvider = sessionProvider;
     }
 
-    private async Task ValidateSession(string? session)
+    private static async Task<bool> IsSessionValidAsync(string session, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(session))
-        {
-            await _cache.RemoveAsync("session");
-        }
-
         using var httpClient = new HttpClient();
         httpClient.DefaultRequestHeaders.UserAgent.ParseAdd(HttpService.UserAgent);
+        httpClient.DefaultRequestHeaders.Add("Cookie", $"session={session}");
 
-        var page = await httpClient.GetStringAsync("https://adventofcode.com/auth/login");
-        if (string.IsNullOrEmpty(page))
-        {
-            return;
-        }
+        using var response = await httpClient.GetAsync(
+            "https://adventofcode.com/2015/day/1/input",
+            HttpCompletionOption.ResponseHeadersRead,
+            cancellationToken);
 
-        var document = await HtmlDocument.FromHtmlAsync(page);
-        if (!document.Find("head > title").Any(x => x.Text.Contains("Log In", StringComparison.OrdinalIgnoreCase)))
-        {
-            await _cache.RemoveAsync("session");
-        }
+        if ((int)response.StatusCode is >= 400 and < 500) return false;
+        response.EnsureSuccessStatusCode();
+        return true;
     }
 
     public async Task<string> GetSessionAsync(CancellationToken cancellationToken = default)
     {
-        try
+        var previous = await _cache.GetAsync<string>("session", cancellationToken: cancellationToken);
+        if (previous is not null && (string.IsNullOrWhiteSpace(previous) || !await IsSessionValidAsync(previous, cancellationToken)))
         {
-            var previous = await _cache.GetAsync<string>("session", cancellationToken: cancellationToken);
-            await ValidateSession(previous);
-        }
-        catch (KeyNotFoundException)
-        {
+            await _cache.RemoveAsync("session", cancellationToken);
         }
 
         var session = await _cache.GetOrCreateAsync("session", _sessionProvider.GetSessionAsync, _sessionEntryOptions, cancellationToken: cancellationToken);
