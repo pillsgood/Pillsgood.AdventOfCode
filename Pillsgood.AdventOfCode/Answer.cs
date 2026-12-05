@@ -25,7 +25,7 @@ public static class AnswerMixins
     {
         var (date, part) = MetadataResolver.ResolvePart(new StackTrace());
         var formatted = format is null
-            ? value.ToString()
+            ? value.ToString(null, CultureInfo.InvariantCulture)
             : value.ToString(format, CultureInfo.InvariantCulture);
 
         formatted.Should().NotBeNullOrEmpty();
@@ -38,7 +38,7 @@ public static class AnswerMixins
     {
         var (date, part) = MetadataResolver.ResolvePart(new StackTrace());
         var formatted = format is null
-            ? value.ToString()
+            ? value.ToString(null, CultureInfo.InvariantCulture)
             : value.ToString(format, CultureInfo.InvariantCulture);
 
         formatted.Should().NotBeNullOrEmpty();
