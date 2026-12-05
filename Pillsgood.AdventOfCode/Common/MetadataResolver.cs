@@ -102,7 +102,7 @@ internal static partial class MetadataResolver
     private static bool HasDefinedAttribute(Type? type) =>
         type != null && (type.IsDefined(typeof(AocFixtureAttribute), true) || HasDefinedAttribute(type.DeclaringType));
 
-    [GeneratedRegex("20(1[6-9]|[2-9][0-9])", RegexOptions.IgnoreCase, "en-US")]
+    [GeneratedRegex("20(1[5-9]|[2-9][0-9])", RegexOptions.IgnoreCase, "en-US")]
     private static partial Regex YearPattern { get; }
 
     private static int? MatchYear(string value)
