@@ -26,9 +26,8 @@ public class InputReaderTests
 
     private T Read<T>(string input, object[]? arguments = null)
     {
-        var inputReader = _serviceProvider.GetRequiredService<IPuzzleInputReader>();
-        using var reader = new StringReader(input);
-        return inputReader.Read<T>(reader, arguments);
+        var converter = _serviceProvider.GetRequiredService<InputConverterService>();
+        return converter.Convert<T>(input, new InputArguments(arguments ?? []));
     }
 
     #region Scalars
@@ -46,9 +45,9 @@ public class InputReaderTests
     }
 
     [Test]
-    public void TestParseStringTrimsSurroundingWhitespace()
+    public void TestParseStringKeepsLeadingWhitespace()
     {
-        Read<string>("  \n abc \n\n").Should().Be("abc");
+        Read<string>("  \n abc \r\n\n").Should().Be("  \n abc ");
     }
 
     [Test]
@@ -120,9 +119,15 @@ public class InputReaderTests
     }
 
     [Test]
+    public void TestObjectReturnsWholeInput()
+    {
+        Read<object>("abc").Should().Be("abc");
+    }
+
+    [Test]
     public void TestUnsupportedScalarTypeThrows()
     {
-        var act = () => Read<object>("abc");
+        var act = () => Read<Unsupported>("abc");
         act.Should().Throw<InvalidOperationException>();
     }
 
@@ -173,9 +178,28 @@ public class InputReaderTests
     }
 
     [Test]
-    public void TestCollectionTrimsLines()
+    public void TestCollectionParsesNumbersWithSurroundingWhitespace()
     {
         Read<int[]>("  1 \n\t2\t").Should().Equal(1, 2);
+    }
+
+    [Test]
+    public void TestCollectionKeepsLineWhitespace()
+    {
+        Read<string[]>("  a \r\n b").Should().Equal("  a ", " b");
+    }
+
+    [Test]
+    public void TestCollectionAppliesStringSplitOptions()
+    {
+        Read<string[]>(" a \n\n b ", [StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries])
+            .Should().Equal("a", "b");
+    }
+
+    [Test]
+    public void TestStringSplitOptionsReachLinesInsideChains()
+    {
+        Read<HashSet<int>>("1\n\n2\n1", [StringSplitOptions.RemoveEmptyEntries]).Should().BeEquivalentTo([1, 2]);
     }
 
     [Test]
@@ -197,9 +221,9 @@ public class InputReaderTests
     }
 
     [Test]
-    public void TestParseCharArrayFromLines()
+    public void TestParseCharArrayKeepsLineBreaks()
     {
-        Read<char[]>("a\nb").Should().Equal('a', 'b');
+        Read<char[]>("a\nb").Should().Equal('a', '\n', 'b');
     }
 
     [Test]
@@ -209,9 +233,9 @@ public class InputReaderTests
     }
 
     [Test]
-    public void TestParseCharArrayFlattensMultipleLines()
+    public void TestParseCharEnumerableIsWholeInput()
     {
-        Read<char[]>("ab\ncd").Should().Equal('a', 'b', 'c', 'd');
+        Read<IEnumerable<char>>("ab\ncd\n").Should().Equal("ab\ncd");
     }
 
     [Test]
@@ -319,5 +343,93 @@ public class InputReaderTests
 
     #endregion
 
+    #region Custom converters
+
+    private static T ReadWith<T>(Action<Configuration> configure, string input, params object[] arguments)
+    {
+        var services = new ServiceCollection();
+        configure(new Configuration(services) { EntryAssembly = typeof(InputReaderTests).Assembly });
+        services.AddInputConverters();
+        using var provider = services.BuildServiceProvider();
+        return provider.GetRequiredService<InputConverterService>().Convert<T>(input, new InputArguments(arguments));
+    }
+
+    [Test]
+    public void TestDelegateConverterChainsIntoCollections()
+    {
+        var points = ReadWith<HashSet<Point>>(cfg => cfg.AddInputConverter<string, Point>(Point.Parse), "1,2\n3,4\n1,2");
+        points.Should().BeEquivalentTo([new Point(1, 2), new Point(3, 4)]);
+    }
+
+    [Test]
+    public void TestUserConverterOverridesBuiltInChain()
+    {
+        // A direct string -> int[] converter is shorter than lines -> select(parse) -> array.
+        var numbers = ReadWith<int[]>(cfg => cfg.AddInputConverter<string, int[]>(s => [.. s.Split(',').Select(int.Parse)]), "1,2,3");
+        numbers.Should().Equal(1, 2, 3);
+    }
+
+    [Test]
+    public void TestOpenGenericUserConverter()
+    {
+        var stack = ReadWith<Stack<int>>(cfg => cfg.AddInputConverter(typeof(ReverseStackConverter<>)), "1\n2\n3");
+        stack.Should().Equal(1, 2, 3);
+    }
+
+    [Test]
+    public void TestUserConverterReceivesArguments()
+    {
+        var value = ReadWith<Point>(cfg => cfg.AddInputConverter(new SeparatorPointConverter()), "1;2", ';');
+        value.Should().Be(new Point(1, 2));
+    }
+
+    [Test]
+    public void TestAmbiguousConversionThrows()
+    {
+        var act = () => ReadWith<Point>(cfg => cfg
+            .AddInputConverter<string, Point>(Point.Parse)
+            .AddInputConverter<string, Point>(Point.Parse), "1,2");
+        act.Should().Throw<InvalidOperationException>().WithMessage("*Ambiguous*");
+    }
+
+    [Test]
+    public void TestAddInputConverterRejectsNonConverterType()
+    {
+        var act = () => ReadWith<int>(cfg => cfg.AddInputConverter(typeof(string)), "1");
+        act.Should().Throw<ArgumentException>();
+    }
+
+    #endregion
+
     public class NoEnumerableConstructorCollection : List<int>;
+
+    public class Unsupported;
+
+    public record Point(int X, int Y)
+    {
+        public static Point Parse(string s) => Parse(s, ',');
+
+        public static Point Parse(string s, char separator)
+        {
+            var parts = s.Split(separator);
+            return new Point(int.Parse(parts[0]), int.Parse(parts[1]));
+        }
+    }
+
+    public class SeparatorPointConverter : IInputConverter<string, Point>
+    {
+        public int GetAffinity(InputArguments arguments) => arguments.Has<char>() ? 0 : -1;
+
+        public Point Convert(string input, InputArguments arguments)
+        {
+            arguments.TryGet<char>(out var separator);
+            return Point.Parse(input, separator);
+        }
+    }
+
+    /// <summary>Builds a stack whose enumeration order matches the input order.</summary>
+    public class ReverseStackConverter<T> : IInputConverter<IEnumerable<T>, Stack<T>>
+    {
+        public Stack<T> Convert(IEnumerable<T> input, InputArguments arguments) => new(input.Reverse());
+    }
 }

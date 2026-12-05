@@ -21,18 +21,24 @@ internal static class ServiceCollectionExtensions
 
         public void AddInputConverters()
         {
-            services.AddTransient<IPuzzleInputReader, PuzzleInputReader>();
+            services.AddSingleton<InputConverterService>();
 
-            services.AddTransient(typeof(IConverterService<>), typeof(ConverterService<>));
-            services.AddTransient(typeof(ICollectionConverterService<,>), typeof(CollectionConverterService<,>));
+            Type[] builtIns =
+            [
+                typeof(LinesConverter),
+                typeof(ParsableConverter<>),
+                typeof(NumberConverter<>),
+                typeof(SelectConverter<,>),
+                typeof(ArrayConverter<>),
+                typeof(ListConverter<>),
+                typeof(HashSetConverter<>),
+                typeof(ConstructorCollectionConverter<,>),
+            ];
 
-            services.AddTransient<IInputConverter<string, string>, IdentityConverter>();
-            services.AddTransient(typeof(IInputConverter<,>), typeof(ParsableInputConverter<,>));
-            services.AddTransient(typeof(IInputConverter<,>), typeof(NumberInputConverter<,>));
-            services.AddTransient(typeof(ElementConverter<,>));
-            services.AddTransient(typeof(ICollectionConverter<,>), typeof(ReflectionCollectionConverter<,>));
-            services.AddTransient(typeof(ICollectionConverter<,>), typeof(ArrayCollectionConverter<,>));
-            services.AddTransient(typeof(ICollectionConverter<,>), typeof(InterfaceCollectionConverter<,>));
+            foreach (var type in builtIns)
+            {
+                services.AddSingleton(new ConverterRegistration(type, null, IsUser: false));
+            }
         }
     }
 }

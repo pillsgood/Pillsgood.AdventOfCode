@@ -1,6 +1,7 @@
 using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using Pillsgood.AdventOfCode.Common;
+using Pillsgood.AdventOfCode.Common.InputConverters;
 
 namespace Pillsgood.AdventOfCode;
 
@@ -36,9 +37,32 @@ public class Configuration
         return this;
     }
 
-    public Configuration AddInputConverter<TSource, TDestination>(Func<IInputConverter<TSource, TDestination>> factory)
+    /// <summary>Adds a conversion step that is chained automatically when resolving <c>Input.Get&lt;T&gt;()</c>.</summary>
+    public Configuration AddInputConverter<TIn, TOut>(Func<TIn, TOut> convert)
     {
-        _serviceCollection.AddSingleton<IInputConverter<TSource, TDestination>>(_ => factory());
+        return AddInputConverter(new DelegateConverter<TIn, TOut>(convert));
+    }
+
+    /// <inheritdoc cref="AddInputConverter{TIn,TOut}(Func{TIn,TOut})"/>
+    public Configuration AddInputConverter<TIn, TOut>(IInputConverter<TIn, TOut> converter)
+    {
+        _serviceCollection.AddSingleton(new ConverterRegistration(converter.GetType(), converter, IsUser: true));
+        return this;
+    }
+
+    /// <summary>
+    /// Adds a converter type implementing <see cref="IInputConverter{TIn,TOut}"/>. Open generic definitions
+    /// (e.g. <c>typeof(MyConverter&lt;&gt;)</c>) have their type parameters inferred per conversion.
+    /// Constructor parameters must be <see cref="IInputConverter{TIn,TOut}"/>s, which are resolved as chains.
+    /// </summary>
+    public Configuration AddInputConverter(Type converterType)
+    {
+        if (converterType.IsAbstract || !converterType.GetInterfaces().Any(InputConverterService.IsConverterInterface))
+        {
+            throw new ArgumentException($"'{converterType}' must be a non-abstract implementation of IInputConverter<TIn, TOut>.", nameof(converterType));
+        }
+
+        _serviceCollection.AddSingleton(new ConverterRegistration(converterType, null, IsUser: true));
         return this;
     }
 
