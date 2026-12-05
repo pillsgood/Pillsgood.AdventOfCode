@@ -45,7 +45,7 @@ internal static partial class MetadataResolver
             return false;
         }
 
-        value.Should().BeOneOf([1, 2], "part should be 0 or 1");
+        value.Should().BeOneOf([1, 2], "part should be 1 or 2");
         part = value;
         return true;
     }
