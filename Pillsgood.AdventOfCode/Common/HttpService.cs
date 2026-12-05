@@ -2,10 +2,15 @@ namespace Pillsgood.AdventOfCode.Common;
 
 internal class HttpService
 {
+    public static readonly string UserAgent =
+        $"Pillsgood.AdventOfCode/{typeof(HttpService).Assembly.GetName().Version?.ToString(3)} (+https://github.com/pillsgood/Pillsgood.AdventOfCode)";
+
     private readonly Lazy<Task<HttpClient>> _httpClientFactory;
 
     public HttpService(HttpClient httpClient, SessionService session)
     {
+        httpClient.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
+
         _httpClientFactory = new Lazy<Task<HttpClient>>(async () =>
         {
             var headers = await session.GetHeadersAsync();

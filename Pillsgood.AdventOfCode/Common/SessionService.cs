@@ -23,6 +23,7 @@ internal sealed class SessionService
         }
 
         using var httpClient = new HttpClient();
+        httpClient.DefaultRequestHeaders.UserAgent.ParseAdd(HttpService.UserAgent);
 
         var page = await httpClient.GetStringAsync("https://adventofcode.com/auth/login");
         if (string.IsNullOrEmpty(page))
