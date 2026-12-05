@@ -30,7 +30,7 @@ public static class Aoc
         services.AddSqliteCache(cachePath, null!);
         services.AddHybridCache(opt =>
         {
-            opt.DefaultEntryOptions = new HybridCacheEntryOptions { Expiration = TimeSpan.FromDays(30) };
+            opt.DefaultEntryOptions = new HybridCacheEntryOptions { Expiration = TimeSpan.FromDays(3650) };
         });
 
         services.AddSingleton(config);

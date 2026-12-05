@@ -6,6 +6,8 @@ namespace Pillsgood.AdventOfCode.Common;
 
 internal sealed class SessionService
 {
+    private static readonly HybridCacheEntryOptions _sessionEntryOptions = new() { Expiration = TimeSpan.FromDays(30) };
+
     private readonly HybridCache _cache;
     private readonly ISessionProvider _sessionProvider;
 
@@ -49,7 +51,7 @@ internal sealed class SessionService
         {
         }
 
-        var session = await _cache.GetOrCreateAsync("session", _sessionProvider.GetSessionAsync, cancellationToken: cancellationToken);
+        var session = await _cache.GetOrCreateAsync("session", _sessionProvider.GetSessionAsync, _sessionEntryOptions, cancellationToken: cancellationToken);
 
         session.Should().NotBeNullOrWhiteSpace();
 
