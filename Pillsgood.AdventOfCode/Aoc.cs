@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.DependencyInjection;
 using NeoSmart.Caching.Sqlite;
@@ -10,6 +11,7 @@ namespace Pillsgood.AdventOfCode;
 
 public static class Aoc
 {
+    [MethodImpl(MethodImplOptions.NoInlining)]
     public static IDisposable Start(Action<Configuration> configure)
     {
         var services = new ServiceCollection();
