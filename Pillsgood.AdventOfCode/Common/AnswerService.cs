@@ -1,3 +1,4 @@
+using System.Globalization;
 using AwesomeAssertions;
 using Microsoft.Extensions.Caching.Hybrid;
 using SoftCircuits.HtmlMonkey;
@@ -60,6 +61,13 @@ internal class AnswerService : IAnswerService
             return;
         }
 
+        var wrongKey = $"{key}-wrong";
+        var wrongAnswers = await _cache.GetAsync<Dictionary<string, string>>(wrongKey) ?? [];
+        if (FindKnownRejection(wrongAnswers, answer) is { } knownReason)
+        {
+            throw new WrongAnswerException($"{knownReason} (known from a previous submission, not resubmitted)");
+        }
+
         var submitUri = UriFactory.GetPuzzleSubmit(date);
         var html = await _httpService.PostAsync(submitUri, new Dictionary<string, string>()
         {
@@ -75,7 +83,47 @@ internal class AnswerService : IAnswerService
         }
 
         var reason = HtmlParserService.GetFailReason(document);
+
+        if (reason.Contains("not the right answer", StringComparison.OrdinalIgnoreCase))
+        {
+            wrongAnswers[answer] = reason;
+            await _cache.SetAsync(wrongKey, wrongAnswers);
+        }
+
         throw new WrongAnswerException(reason);
+    }
+
+    private static string? FindKnownRejection(Dictionary<string, string> wrongAnswers, string answer)
+    {
+        if (wrongAnswers.TryGetValue(answer, out var exact))
+        {
+            return exact;
+        }
+
+        if (!decimal.TryParse(answer, NumberStyles.Number, CultureInfo.InvariantCulture, out var value))
+        {
+            return null;
+        }
+
+        foreach (var (wrong, reason) in wrongAnswers)
+        {
+            if (!decimal.TryParse(wrong, NumberStyles.Number, CultureInfo.InvariantCulture, out var bound))
+            {
+                continue;
+            }
+
+            if (reason.Contains("too high", StringComparison.OrdinalIgnoreCase) && value >= bound)
+            {
+                return $"{answer} is not below {wrong}, which was too high";
+            }
+
+            if (reason.Contains("too low", StringComparison.OrdinalIgnoreCase) && value <= bound)
+            {
+                return $"{answer} is not above {wrong}, which was too low";
+            }
+        }
+
+        return null;
     }
 
     private static string GetKey(DateOnly date, int part)
