@@ -20,6 +20,11 @@ public static class AnswerMixins
         assertion.Assert(date, part, value).GetAwaiter().GetResult();
     }
 
+    public static void Submit(this IAnswerAssertion assertion, ReadOnlySpan<char> value)
+    {
+        assertion.Submit(value.ToString());
+    }
+
     public static async Task SubmitAsync<T>(this IAnswerAssertion assertion, T value, string? format = null)
         where T : INumber<T>
     {
